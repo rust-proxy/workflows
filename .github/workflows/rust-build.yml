@@ -17,6 +17,10 @@ on:
         required: false
         type: string
         default: '.github/target.toml'
+      build-release:
+        description: 'Build release binaries and upload binaries and timings'
+        type: boolean
+        default: true
       run-tests:
         description: 'Whether to run tests (can be overridden by matrix config)'
         required: false
@@ -291,6 +295,7 @@ jobs:
           RUSTFLAGS: ${{ matrix.rustflags }} ${{ inputs.rustflags }}
 
       - name: Prepare package args
+        if: inputs.build-release
         id: pkgargs
         shell: bash
         run: |
@@ -307,6 +312,7 @@ jobs:
           echo "PKG_ARGS=$PKG_ARGS" >> $GITHUB_OUTPUT
 
       - name: Build release binaries
+        if: inputs.build-release
         id: build
         uses: clechasseur/rs-cargo@v4
         with:
@@ -328,6 +334,7 @@ jobs:
       # Artifact Steps
       #--------------------------------------------------
       - name: Prepare binary artifacts
+        if: inputs.build-release
         shell: bash
         id: prepare-artifacts
         run: |
@@ -343,7 +350,7 @@ jobs:
           cp target/cargo-timings/cargo-timing.html timings/timings-${{ matrix.release-name || matrix.target }}.html
 
       - name: Upload binary artifacts
-        if: ${{ matrix.skip-upload != true }}
+        if: inputs.build-release && matrix.skip-upload != true
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.release-name || matrix.target }}-binaries
@@ -352,7 +359,7 @@ jobs:
           retention-days: ${{ matrix.retention-days || 1 }}
 
       - name: Upload timings
-        if: ${{ matrix.skip-upload != true }}
+        if: inputs.build-release && matrix.skip-upload != true
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.release-name || matrix.target }}-timings
@@ -368,10 +375,11 @@ jobs:
           limit-access-to-actor: true
 
   post:
+    if: inputs.build-release
     needs: compile
     permissions:
       contents: write
-    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/upload-artifact/merge@v4
         with:

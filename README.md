@@ -34,6 +34,7 @@ jobs:
 | `rust-toolchain`          | Default Rust toolchain to use (can be overridden by the target matrix).                                 | string  | No       | `stable`             |
 | `packages`                | Comma-separated list of package names to build.                                                         | string  | Yes      |                      |
 | `target-config-file`      | Path to the TOML file containing the build matrix targets.                                              | string  | No       | `.github/target.toml`|
+| `build-release` | Build release binaries and upload binaries and timings. | boolean | No | `true` |
 | `run-tests`               | A global flag to enable or disable tests. Can be overridden by `skip-test` in the matrix.               | boolean | No       | `true`               |
 | `cross-docker-tests`      | Add the mounted Docker socket's group to Linux cross test containers.                                  | boolean | No       | `false`              |
 | `cache-key-prefix`        | A prefix for the cache key to prevent collisions if using this workflow multiple times in one job.      | string  | No       | `rust-build`         |
