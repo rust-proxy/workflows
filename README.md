@@ -39,10 +39,24 @@ jobs:
 | `cross-docker-tests`      | Add the mounted Docker socket's group to Linux cross test containers.                                  | boolean | No       | `false`              |
 | `cache-key-prefix`        | A prefix for the cache key to prevent collisions if using this workflow multiple times in one job.      | string  | No       | `rust-build`         |
 | `rustflags`               | Additional RUSTFLAGS to pass to the compiler for all targets.                                           | string  | No       | `''`                 |
+| `target` | Build only matrix entries matching this target triple. An empty value selects the full matrix. | string | No | `''` |
 | `enable-tmate`            | If `true`, starts a tmate session on failure for live debugging.                                        | boolean | No       | `false`              |
 | `only-clippy-tests-on-pr` | If `true`, runs clippy and tests only on `pull_request` events. If `false`, they run on any event.       | boolean | No       | `false`              |
 
 ---
+
+#### Profile-guided optimization
+
+Set `pgo-train` on a target in the caller's matrix TOML to train its release binaries.
+
+```toml
+[[target]]
+os = "ubuntu-latest"
+target = "x86_64-unknown-linux-gnu"
+pgo-train = ".github/pgo/train.sh"
+```
+
+When `build-release` is enabled, the workflow builds instrumented binaries and runs the executable training script from the caller's checkout. Its only argument is the absolute binary directory. Run those binaries with a representative workload, preserve `LLVM_PROFILE_FILE`, and wait for the processes to exit cleanly. The workflow merges the raw profiles and rebuilds the binaries for upload. The runner must be able to execute the target binaries. Linux callers using `cross` must mount `/tmp` at the same path inside the container so the final compiler can read the merged profile.
 
 ### 2. Publish Release
 

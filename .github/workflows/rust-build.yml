@@ -17,6 +17,10 @@ on:
         required: false
         type: string
         default: '.github/target.toml'
+      target:
+        description: 'Build only matching target triples from the configured matrix'
+        type: string
+        default: ''
       build-release:
         description: 'Build release binaries and upload binaries and timings'
         type: boolean
@@ -102,13 +106,16 @@ jobs:
 
       - name: Parse TOML configuration
         id: parse_config
+        env:
+          CONFIG_FILE: ${{ inputs.target-config-file }}
+          TARGET: ${{ inputs.target }}
         run: |
-          if [ ! -f "${{ inputs.target-config-file }}" ]; then
-            echo "Error: Target configuration file not found at ${{ inputs.target-config-file }}"
+          TARGETS_JSON=$(toml2json "$CONFIG_FILE" | jaq -c --arg target "$TARGET" '.target | map(select($target == "" or .target == $target))')
+          if [[ "$TARGETS_JSON" == '[]' ]]; then
+            echo "No matching target in $CONFIG_FILE: $TARGET" >&2
             exit 1
           fi
-          TARGETS_JSON=$(toml2json ${{ inputs.target-config-file }} | jaq -c '.target')
-          echo "targets=$TARGETS_JSON" >> $GITHUB_OUTPUT
+          echo "targets=$TARGETS_JSON" >> "$GITHUB_OUTPUT"
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@master
@@ -311,6 +318,48 @@ jobs:
           fi
           echo "PKG_ARGS=$PKG_ARGS" >> $GITHUB_OUTPUT
 
+      - name: Prepare PGO profile directory
+        id: pgo-dir
+        if: inputs.build-release && matrix.pgo-train
+        run: |
+          # Cross callers mount /tmp at the same path in the build container.
+          profile_dir=$(mktemp -d /tmp/rust-pgo.XXXXXXXX)
+          if [[ "$RUNNER_OS" == Windows ]]; then profile_dir=$(cygpath -m "$profile_dir"); fi
+          echo "path=$profile_dir" >> "$GITHUB_OUTPUT"
+
+      - name: Build instrumented binaries
+        if: inputs.build-release && matrix.pgo-train
+        uses: clechasseur/rs-cargo@v4
+        with:
+          tool: ${{ matrix.tool }}
+          command: build
+          args: &release-args ${{ steps.pkgargs.outputs.PKG_ARGS }} ${{ (matrix.profile || inputs.profile) && format('--profile {0}', matrix.profile || inputs.profile) || '--release' }} --target ${{ matrix.target }} ${{ matrix.build-std && '-Z build-std=std,panic_abort' || '' }} ${{ matrix.extra-args }} --timings
+        env:
+          RUSTFLAGS: ${{ matrix.rustflags }} ${{ inputs.rustflags }} -Cprofile-generate=${{ steps.pgo-dir.outputs.path }}
+          CROSS_BUILD_ZIG: ${{ matrix.zig }}
+
+      - name: Train binaries and merge PGO profiles
+        id: pgo
+        if: inputs.build-release && matrix.pgo-train
+        env:
+          TRAIN_SCRIPT: ${{ matrix.pgo-train }}
+          PROFILE_DIR: ${{ steps.pgo-dir.outputs.path }}
+          BIN_DIR: target/${{ matrix.target }}/${{ matrix.profile || inputs.profile || 'release' }}
+        run: |
+          rustup component add llvm-tools-preview
+          host=$(rustc -vV | sed -n 's/^host: //p')
+          profdata="$(rustc --print sysroot)/lib/rustlib/$host/bin/llvm-profdata"
+          export LLVM_PROFILE_FILE="$PROFILE_DIR/%m-%p.profraw"
+          "./$TRAIN_SCRIPT" "$PWD/$BIN_DIR"
+          shopt -s nullglob
+          raw=("$PROFILE_DIR"/*.profraw)
+          if (( ${#raw[@]} == 0 )); then
+            echo "Training produced no raw profiles" >&2
+            exit 1
+          fi
+          "$profdata" merge --failure-mode=any -o "$PROFILE_DIR/merged.profdata" "${raw[@]}"
+          echo "flags=-Cprofile-use=$PROFILE_DIR/merged.profdata" >> "$GITHUB_OUTPUT"
+
       - name: Build release binaries
         if: inputs.build-release
         id: build
@@ -318,9 +367,9 @@ jobs:
         with:
           tool: ${{ matrix.tool }}
           command: build
-          args: ${{ steps.pkgargs.outputs.PKG_ARGS }} ${{ (matrix.profile || inputs.profile) && format('--profile {0}', matrix.profile || inputs.profile) || '--release' }} --target ${{ matrix.target }} ${{ matrix.build-std && '-Z build-std=std,panic_abort' || '' }} ${{ matrix.extra-args }} --timings
+          args: *release-args
         env:
-          RUSTFLAGS: ${{ matrix.rustflags }} ${{ inputs.rustflags }}
+          RUSTFLAGS: ${{ matrix.rustflags }} ${{ inputs.rustflags }} ${{ steps.pgo.outputs.flags }}
           CROSS_BUILD_ZIG: ${{ matrix.zig }}
 
       #--------------------------------------------------
