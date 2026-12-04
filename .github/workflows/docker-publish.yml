@@ -156,7 +156,7 @@ jobs:
           tags: ${{ steps.docker_tags.outputs.TAGS }}
           provenance: false
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-to: type=gha,mode=max,ignore-error=true
           build-args: |
             BINARY_DIR=${{ inputs.binary-dir }}
             SERVER_BINARY_AMD64=${{ inputs.server-binary-amd64 }}
