@@ -186,7 +186,7 @@ jobs:
           echo "AWS_LC_SYS_PREBUILT_NASM=1" >> "$GITHUB_ENV"
 
           # Enable network host for cross containers to reach host services
-          echo "CROSS_CONTAINER_OPTS=--network host" >> "$GITHUB_ENV"
+          echo "CROSS_CONTAINER_OPTS=--network host ${{ matrix.container-opts }}" >> "$GITHUB_ENV"
           # Start sccache server on default port for host/native builds
           sccache --start-server || echo "sccache server already running"
         shell: bash
