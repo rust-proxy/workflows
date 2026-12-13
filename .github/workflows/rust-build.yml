@@ -186,7 +186,7 @@ jobs:
           echo "AWS_LC_SYS_PREBUILT_NASM=1" >> "$GITHUB_ENV"
 
           # Enable network host for cross containers to reach host services
-          echo "CROSS_CONTAINER_OPTS=--network host" >> "$GITHUB_ENV"
+          echo "CROSS_CONTAINER_OPTS=--network host ${{ matrix.container-opts }}" >> "$GITHUB_ENV"
           # Start sccache server on default port for host/native builds
           sccache --start-server || echo "sccache server already running"
         shell: bash
@@ -232,17 +232,6 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
 
-      - uses: mlugg/setup-zig@v2
-        if: matrix.tool == 'cargo-zigbuild'
-        with:
-          version: 0.17.1
-          cache-key: ${{ matrix.release-name || matrix.target }}
-
-      - uses: taiki-e/install-action@v2
-        if: matrix.tool == 'cargo-zigbuild'
-        with:
-          tool: cargo-zigbuild@0.24.1
-
       - name: Print build information
         run: |
           echo "Building for target: ${{ matrix.target }}"
@@ -271,15 +260,8 @@ jobs:
       # Code Quality Steps
       #--------------------------------------------------
 
-      # rs-cargo@v4 runs plain cargo for tools other than cross and cargo-hack.
-      - name: Run linter (cargo-zigbuild)
-        if: ${{ matrix.tool == 'cargo-zigbuild' && ((inputs.only-clippy-tests-on-pr && github.event_name == 'pull_request') || (!inputs.only-clippy-tests-on-pr)) }}
-        run: cargo-zigbuild clippy --all --target ${{ matrix.target }} ${{ matrix.extra-args }} -- -D warnings
-        env:
-          RUSTFLAGS: ${{ matrix.rustflags }} ${{ inputs.rustflags }}
-
       - name: Run linter
-        if: ${{ matrix.tool != 'cargo-zigbuild' && ((inputs.only-clippy-tests-on-pr && github.event_name == 'pull_request') || (!inputs.only-clippy-tests-on-pr)) }}
+        if: ${{ (inputs.only-clippy-tests-on-pr && github.event_name == 'pull_request') || (!inputs.only-clippy-tests-on-pr) }}
         uses: clechasseur/rs-cargo@v4
         with:
           tool: ${{ matrix.tool }}
