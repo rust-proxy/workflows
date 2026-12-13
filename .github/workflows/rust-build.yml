@@ -271,8 +271,15 @@ jobs:
       # Code Quality Steps
       #--------------------------------------------------
 
+      # rs-cargo@v4 runs plain cargo for tools other than cross and cargo-hack.
+      - name: Run linter (cargo-zigbuild)
+        if: ${{ matrix.tool == 'cargo-zigbuild' && ((inputs.only-clippy-tests-on-pr && github.event_name == 'pull_request') || (!inputs.only-clippy-tests-on-pr)) }}
+        run: cargo-zigbuild clippy --all --target ${{ matrix.target }} ${{ matrix.extra-args }} -- -D warnings
+        env:
+          RUSTFLAGS: ${{ matrix.rustflags }} ${{ inputs.rustflags }}
+
       - name: Run linter
-        if: ${{ (inputs.only-clippy-tests-on-pr && github.event_name == 'pull_request') || (!inputs.only-clippy-tests-on-pr) }}
+        if: ${{ matrix.tool != 'cargo-zigbuild' && ((inputs.only-clippy-tests-on-pr && github.event_name == 'pull_request') || (!inputs.only-clippy-tests-on-pr)) }}
         uses: clechasseur/rs-cargo@v4
         with:
           tool: ${{ matrix.tool }}
