@@ -40,9 +40,8 @@ on:
         required: false
         type: string
         default: ''
-      enable-tmate:
-        description: 'Enable tmate session on failure for debugging'
-        required: false
+      enable-upterm:
+        description: 'Allow only the user who triggered this attempt to debug a failed build over SSH'
         type: boolean
         default: false
       enable-sccache:
@@ -366,13 +365,15 @@ jobs:
           path: timings/
           retention-days: ${{ matrix.retention-days || 1 }}
 
-      - name: Setup tmate session
-        if: ${{ inputs.enable-tmate && failure() }}
-        uses: mxschmitt/action-tmate@v3
+      - name: Debug failed build with Upterm
+        if: >-
+          failure() && !cancelled() && inputs.enable-upterm &&
+          github.triggering_actor != '' && !endsWith(github.triggering_actor, '[bot]')
+        uses: owenthereal/action-upterm@6c2d60e09009f59cb4c45c88767c78701f14d121 # v2.8.1
         with:
-          detached: true
-          timeout-minutes: 15
-          limit-access-to-actor: true
+          # On re-runs, limit-access-to-actor would also authorize the original actor.
+          limit-access-to-users: ${{ github.triggering_actor }}
+          wait-timeout-minutes: 15
 
   post:
     if: inputs.build-release

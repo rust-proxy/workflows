@@ -39,7 +39,7 @@ jobs:
 | `cross-docker-tests`      | Add the mounted Docker socket's group to Linux cross test containers.                                  | boolean | No       | `false`              |
 | `cache-key-prefix`        | A prefix for the cache key to prevent collisions if using this workflow multiple times in one job.      | string  | No       | `rust-build`         |
 | `rustflags`               | Additional RUSTFLAGS to pass to the compiler for all targets.                                           | string  | No       | `''`                 |
-| `enable-tmate`            | If `true`, starts a tmate session on failure for live debugging.                                        | boolean | No       | `false`              |
+| `enable-upterm`           | On failure, wait 15 min for Upterm SSH. Only the current run attempt's initiator can connect.           | boolean | No       | `false`              |
 | `only-clippy-tests-on-pr` | If `true`, runs clippy and tests only on `pull_request` events. If `false`, they run on any event.       | boolean | No       | `false`              |
 
 ---
