@@ -37,6 +37,7 @@ jobs:
 | `build-release` | Build release binaries and upload binaries and timings. | boolean | No | `true` |
 | `run-tests`               | A global flag to enable or disable tests. Can be overridden by `skip-test` in the matrix.               | boolean | No       | `true`               |
 | `cross-docker-tests`      | Add the mounted Docker socket's group to Linux cross test containers.                                  | boolean | No       | `false`              |
+| `cross-version`           | Version of the prebuilt `cross` binary to install from `oxi-proxy/cross-images` releases.               | string  | No       | `0.3.0`              |
 | `cache-key-prefix`        | A prefix for the cache key to prevent collisions if using this workflow multiple times in one job.      | string  | No       | `rust-build`         |
 | `rustflags`               | Additional RUSTFLAGS to pass to the compiler for all targets.                                           | string  | No       | `''`                 |
 | `enable-upterm`           | On failure, wait 15 min for Upterm SSH. Only the current run attempt's initiator can connect.           | boolean | No       | `false`              |

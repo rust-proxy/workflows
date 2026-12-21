@@ -30,6 +30,11 @@ on:
         description: 'Grant Linux cross test containers access to the mounted Docker socket'
         type: boolean
         default: false
+      cross-version:
+        description: 'Version of the prebuilt cross binary to install from oxi-proxy/cross-images'
+        required: false
+        type: string
+        default: '0.3.0'
       cache-key-prefix:
         description: 'Prefix for cache key to avoid collisions'
         required: false
@@ -224,12 +229,35 @@ jobs:
       - name: Install cross-compilation tools
         if: matrix.tool == 'cross'
         run: |
+          set -euo pipefail
           if [ "${{ matrix.build-std }}" != "true" ]; then
-            rustup target add ${TARGET}
+            rustup target add "${TARGET}"
           fi
-          cargo install cross --git https://github.com/cross-rs/cross --force
+          archive="cross-x86_64-unknown-linux-gnu.tar.gz"
+          url="https://github.com/oxi-proxy/cross-images/releases/download/v${CROSS_VERSION}/${archive}"
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          for attempt in 1 2 3 4 5; do
+            rm -rf "${tmp:?}"/*
+            if curl --retry 3 --retry-all-errors -fsSL "$url" -o "$tmp/$archive" &&
+              curl --retry 3 --retry-all-errors -fsSL "$url.sha256" -o "$tmp/$archive.sha256" &&
+              (cd "$tmp" && sha256sum -c "$archive.sha256"); then
+              break
+            fi
+            if [ "$attempt" -eq 5 ]; then
+              echo "Failed to download or verify cross ${CROSS_VERSION}" >&2
+              exit 1
+            fi
+            sleep $((attempt * 5))
+          done
+          tar -xzf "$tmp/$archive" -C "$tmp"
+          install -m 0755 "$tmp/cross" "$tmp/cross-util" "${CARGO_HOME:-$HOME/.cargo}/bin/"
+          version="$(cross --version)"
+          echo "$version"
+          [[ "$version" == "cross ${CROSS_VERSION} "* ]]
         env:
           TARGET: ${{ matrix.target }}
+          CROSS_VERSION: ${{ inputs.cross-version }}
 
       - name: Print build information
         run: |
