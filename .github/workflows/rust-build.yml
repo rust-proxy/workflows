@@ -226,6 +226,12 @@ jobs:
         with:
           make-default: ${{ matrix.mold }}
 
+      - name: Install ubi
+        if: matrix.tool == 'cross'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: ubi
+
       - name: Install cross-compilation tools
         if: matrix.tool == 'cross'
         run: |
@@ -233,31 +239,25 @@ jobs:
           if [ "${{ matrix.build-std }}" != "true" ]; then
             rustup target add "${TARGET}"
           fi
-          archive="cross-x86_64-unknown-linux-gnu.tar.gz"
-          url="https://github.com/oxi-proxy/cross-images/releases/download/v${CROSS_VERSION}/${archive}"
-          tmp="$(mktemp -d)"
-          trap 'rm -rf "$tmp"' EXIT
+          bin_dir="${CARGO_HOME:-$HOME/.cargo}/bin"
           for attempt in 1 2 3 4 5; do
-            rm -rf "${tmp:?}"/*
-            if curl --retry 3 --retry-all-errors -fsSL "$url" -o "$tmp/$archive" &&
-              curl --retry 3 --retry-all-errors -fsSL "$url.sha256" -o "$tmp/$archive.sha256" &&
-              (cd "$tmp" && sha256sum -c "$archive.sha256"); then
+            if ubi --project oxi-proxy/cross-images --tag "v${CROSS_VERSION}" \
+              --extract-all --in "$bin_dir"; then
               break
             fi
             if [ "$attempt" -eq 5 ]; then
-              echo "Failed to download or verify cross ${CROSS_VERSION}" >&2
+              echo "Failed to install cross ${CROSS_VERSION}" >&2
               exit 1
             fi
             sleep $((attempt * 5))
           done
-          tar -xzf "$tmp/$archive" -C "$tmp"
-          install -m 0755 "$tmp/cross" "$tmp/cross-util" "${CARGO_HOME:-$HOME/.cargo}/bin/"
           version="$(cross-util --version)"
           echo "${version/cross-util /cross }"
           [[ "$version" == "cross-util ${CROSS_VERSION} "* ]]
         env:
           TARGET: ${{ matrix.target }}
           CROSS_VERSION: ${{ inputs.cross-version }}
+          GITHUB_TOKEN: ${{ github.token }}
 
       - name: Print build information
         run: |
