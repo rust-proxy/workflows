@@ -252,9 +252,9 @@ jobs:
           done
           tar -xzf "$tmp/$archive" -C "$tmp"
           install -m 0755 "$tmp/cross" "$tmp/cross-util" "${CARGO_HOME:-$HOME/.cargo}/bin/"
-          version="$(cross --version)"
-          echo "$version"
-          [[ "$version" == "cross ${CROSS_VERSION} "* ]]
+          version="$(cross-util --version)"
+          echo "${version/cross-util /cross }"
+          [[ "$version" == "cross-util ${CROSS_VERSION} "* ]]
         env:
           TARGET: ${{ matrix.target }}
           CROSS_VERSION: ${{ inputs.cross-version }}
