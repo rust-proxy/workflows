@@ -74,6 +74,11 @@ on:
         required: false
         type: boolean
         default: false
+      fail-fast:
+        description: 'Cancel the remaining targets as soon as one fails'
+        required: false
+        type: boolean
+        default: false
     secrets:
       sentry-dsn:
         description: 'Sentry DSN for error reporting'
@@ -131,7 +136,7 @@ jobs:
       contents: write
     runs-on: ${{ matrix.os || 'ubuntu-latest' }}
     strategy:
-      fail-fast: false
+      fail-fast: ${{ inputs.fail-fast }}
       matrix:
         include: ${{ fromJSON(needs.prepare.outputs.target_config) }}
 
