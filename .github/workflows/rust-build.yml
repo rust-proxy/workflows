@@ -59,6 +59,11 @@ on:
         required: false
         type: string
         default: '1G'
+      enable-rust-cache:
+        description: 'Cache Cargo downloads and build artifacts when sccache is disabled'
+        required: false
+        type: boolean
+        default: true
       cache-targets:
         description: 'Which build artifacts to cache: "true" (all), "release" (release only, smaller), or "false" (no target caching)'
         required: false
@@ -192,13 +197,15 @@ jobs:
           echo "SCCACHE_DIR=$SCCACHE_DIR" >> "$GITHUB_ENV"
           echo "SCCACHE_CACHE_SIZE=${{ inputs.sccache-max-size }}" >> "$GITHUB_ENV"
           echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
-          echo "AWS_LC_SYS_PREBUILT_NASM=1" >> "$GITHUB_ENV"
-
-          # Enable network host for cross containers to reach host services
-          echo "CROSS_CONTAINER_OPTS=--network host ${{ matrix.container-opts }}" >> "$GITHUB_ENV"
           # Start sccache server on default port for host/native builds
           sccache --start-server || echo "sccache server already running"
         shell: bash
+
+      - name: Setup build environment
+        run: |
+          echo "AWS_LC_SYS_PREBUILT_NASM=1" >> "$GITHUB_ENV"
+          # Enable network host for cross containers to reach host services
+          echo "CROSS_CONTAINER_OPTS=--network host ${{ matrix.container-opts }}" >> "$GITHUB_ENV"
 
       - name: Setup Sentry DSN
         run: |
@@ -208,7 +215,7 @@ jobs:
 
       # ── Rust cache (only when sccache disabled) ──
       - name: Setup Rust cache
-        if: ${{ !inputs.enable-sccache }}
+        if: ${{ !inputs.enable-sccache && inputs.enable-rust-cache }}
         uses: Swatinem/rust-cache@v2
         with:
           shared-key: ${{ inputs.cache-key-prefix }}-${{ matrix.release-name || matrix.target }}-${{ hashFiles('**/Cargo.lock') }}
